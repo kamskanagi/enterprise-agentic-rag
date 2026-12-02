@@ -103,9 +103,11 @@ class IngestionPipeline:
 
             # Stage 2: Clean
             logger.info(f"Cleaning document: {file_path}")
+            # remove_headers stays off: it blindly cuts the first and last 5 lines, which
+            # for plain-text docs are the title and real content, not page headers/footers.
             text = DocumentCleaner.clean_for_chunking(
                 text,
-                remove_headers=True,
+                remove_headers=False,
                 remove_urls=False,
                 remove_emails=False,
             )

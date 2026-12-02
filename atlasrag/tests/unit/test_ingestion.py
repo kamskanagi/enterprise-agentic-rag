@@ -280,6 +280,26 @@ class TestIngestionPipeline:
         assert len(job_ids) == 2
         assert all(job_id in pipeline.jobs for job_id in job_ids)
 
+    @patch("atlasrag.src.ingestion.pipeline.get_llm_client")
+    @patch("atlasrag.src.ingestion.pipeline.get_vector_store")
+    def test_ingest_keeps_first_and_last_lines(self, mock_vector_store, mock_llm, tmp_path):
+        """Regression: ingestion must not drop the opening or closing lines of a document."""
+        mock_llm.return_value.embed.return_value.embedding = [0.1, 0.2, 0.3]
+        store = mock_vector_store.return_value
+        store.add_documents.return_value.document_count = 1
+
+        lines = [f"Line {i}: policy detail number {i}." for i in range(1, 21)]
+        file_path = tmp_path / "policy.txt"
+        file_path.write_text("\n".join(lines))
+
+        pipeline = IngestionPipeline()
+        job_id = pipeline.ingest_file(str(file_path))
+
+        assert pipeline.get_status(job_id).status == "completed"
+        stored = " ".join(store.add_documents.call_args.kwargs["documents"])
+        for line in lines:
+            assert line in stored, f"missing from index: {line!r}"
+
     def test_get_job_status(self):
         """Pipeline can retrieve job status."""
         pipeline = IngestionPipeline()
