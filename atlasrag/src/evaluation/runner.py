@@ -6,6 +6,7 @@ and computing aggregate metrics.
 
 import json
 import logging
+import math
 import time
 from pathlib import Path
 
@@ -47,7 +48,7 @@ class EvaluationRunner:
     """Runs evaluation samples through the agent pipeline and collects metrics."""
 
     def evaluate(
-        self, samples: list[EvaluationSample], graph
+        self, samples: list[EvaluationSample], graph, use_ragas: bool = False
     ) -> EvaluationReport:
         """Run each sample through the graph and compute metrics.
 
@@ -55,12 +56,16 @@ class EvaluationRunner:
             samples: List of evaluation samples.
             graph: Compiled LangGraph agent graph (or any callable
                    accepting ``{"query": str}`` and returning state dict).
+            use_ragas: Also compute LLM-judged RAGAS metrics (needs the
+                   ``eval`` extra and a reachable judge LLM).
 
         Returns:
             EvaluationReport with per-sample and aggregate results.
         """
         results: list[EvaluationResult] = []
         latencies: list[float] = []
+        # (result, contexts) for samples that produced an answer — RAGAS input
+        judged: list[tuple[EvaluationResult, list[str]]] = []
 
         for sample in samples:
             start = time.perf_counter()
@@ -96,13 +101,45 @@ class EvaluationRunner:
                 latency_seconds=elapsed,
             )
             results.append(result)
+            judged.append((result, context_texts))
 
         # Aggregate
         mean_scores = self._aggregate_scores(results, latencies)
-        return EvaluationReport(
-            mean_scores=mean_scores,
-            results=results,
-        )
+        report = EvaluationReport(mean_scores=mean_scores, results=results)
+
+        if use_ragas:
+            self._apply_ragas(report, judged)
+
+        return report
+
+    @staticmethod
+    def _apply_ragas(
+        report: EvaluationReport,
+        judged: list[tuple[EvaluationResult, list[str]]],
+    ) -> None:
+        """Score answered samples with RAGAS and merge into the report."""
+        from atlasrag.src.evaluation.ragas_eval import RAGAS_FIELDS, RagasRow, run_ragas
+
+        rows = [
+            RagasRow(
+                question=result.sample.query,
+                answer=result.generated_answer,
+                contexts=contexts,
+                reference=result.sample.reference_answer,
+            )
+            for result, contexts in judged
+        ]
+        ragas = run_ragas(rows)
+
+        for (result, _), scores in zip(judged, ragas.per_row, strict=True):
+            for name in RAGAS_FIELDS:
+                value = scores[name]
+                setattr(result.scores, name, 0.0 if math.isnan(value) else value)
+
+        # Means skip rows the judge failed on (NaN) rather than counting them as 0
+        for name in RAGAS_FIELDS:
+            setattr(report.mean_scores, name, ragas.means.get(name, 0.0))
+        report.ragas_failures = ragas.failures
 
     def compare_to_baseline(
         self, report: EvaluationReport, baseline: Baseline
@@ -117,7 +154,14 @@ class EvaluationRunner:
             List of dicts describing regressions (metric, current, baseline, delta).
         """
         regressions = []
-        for metric in ("faithfulness", "citation_coverage", "answer_relevancy"):
+        for metric in (
+            "faithfulness",
+            "citation_coverage",
+            "answer_relevancy",
+            "ragas_faithfulness",
+            "context_precision",
+            "context_recall",
+        ):
             current = getattr(report.mean_scores, metric)
             base = getattr(baseline.scores, metric)
             if base > 0 and current < base:

@@ -22,12 +22,20 @@ class EvaluationSample(BaseModel):
 
 
 class MetricScores(BaseModel):
-    """Computed metric scores for a single evaluation or aggregate."""
+    """Computed metric scores for a single evaluation or aggregate.
+
+    ``faithfulness`` is the fast token-overlap proxy. The ``ragas_*``,
+    ``answer_relevancy`` and ``context_*`` fields are LLM-judged RAGAS
+    metrics and stay 0.0 unless evaluation runs with ``--ragas``.
+    """
 
     faithfulness: float = 0.0
     citation_coverage: float = 0.0
     answer_relevancy: float = 0.0
     latency_p95: float = 0.0
+    ragas_faithfulness: float = 0.0
+    context_precision: float = 0.0
+    context_recall: float = 0.0
 
 
 class EvaluationResult(BaseModel):
@@ -46,6 +54,7 @@ class EvaluationReport(BaseModel):
     mean_scores: MetricScores = Field(default_factory=MetricScores)
     pass_: bool = Field(default=True, alias="pass")
     results: list[EvaluationResult] = Field(default_factory=list)
+    ragas_failures: dict[str, int] = Field(default_factory=dict)
 
     model_config = {"populate_by_name": True}
 

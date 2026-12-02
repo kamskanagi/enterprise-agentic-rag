@@ -1,8 +1,41 @@
 # Evaluation Suite (Phase 11)
 
-**Status:** Planning phase - to be implemented in Phase 11
+**Status:** Implemented — custom metrics always run; RAGAS metrics run with `--ragas`.
 
 **Purpose:** Measure and track RAG system quality using RAGAS metrics.
+
+## How to Run
+
+```bash
+# Fast: custom metrics only (citation coverage, faithfulness proxy, latency). No judge LLM.
+python -m atlasrag.scripts.evaluate
+
+# Full: adds the four LLM-judged RAGAS metrics below
+pip install -e ".[eval]"
+python -m atlasrag.scripts.evaluate --ragas --output report.json
+
+# Regression check against a saved baseline (quality gates in gates.py)
+python -m atlasrag.scripts.evaluate --ragas --save-baseline eval_baseline.json
+python -m atlasrag.scripts.evaluate --ragas --compare-to eval_baseline.json
+```
+
+- **Judge model:** RAGAS uses the configured `LLM_PROVIDER` (`ollama` or `openai`) and its
+  chat and embedding models. Gemini is not supported for RAGAS yet. A stronger judge gives more
+  reliable scores — e.g. `OLLAMA_MODEL=qwen2.5:14b` or `LLM_PROVIDER=openai`.
+- **Unscored rows:** If the judge returns malformed output or times out, that metric is NaN for
+  the row. Means skip NaNs, and the script prints how many rows were unscored.
+- **Data needed:** The golden dataset (`atlasrag/eval/golden_dataset.jsonl`) is grounded in
+  `data/samples/`, so ingest those first: `python -m atlasrag.scripts.ingest_documents data/samples/`.
+- **Code:** `ragas_eval.py` (RAGAS integration), `runner.py` (orchestration),
+  `metrics.py` (custom metrics), `gates.py` (CI thresholds), `baseline.py` (baseline I/O).
+
+| Report field | Metric | Needs reference answer |
+|---|---|---|
+| `ragas_faithfulness` | RAGAS Faithfulness | No |
+| `answer_relevancy` | RAGAS ResponseRelevancy | No |
+| `context_precision` | RAGAS LLMContextPrecisionWithReference | Yes |
+| `context_recall` | RAGAS LLMContextRecall | Yes |
+| `faithfulness` | Token-overlap proxy (fast, no LLM) | No |
 
 ## RAGAS Metrics
 

@@ -39,6 +39,32 @@ DEFAULT_GATES: list[QualityGate] = [
         threshold=0.05,
         direction="min",
     ),
+    # RAGAS gates — looser thresholds because LLM-judged scores are noisy on a
+    # small dataset. Skipped automatically when the baseline has no RAGAS scores.
+    QualityGate(
+        name="RAGAS faithfulness drop",
+        metric_key="ragas_faithfulness",
+        threshold=0.05,
+        direction="min",
+    ),
+    QualityGate(
+        name="RAGAS answer relevancy drop",
+        metric_key="answer_relevancy",
+        threshold=0.05,
+        direction="min",
+    ),
+    QualityGate(
+        name="RAGAS context precision drop",
+        metric_key="context_precision",
+        threshold=0.10,
+        direction="min",
+    ),
+    QualityGate(
+        name="RAGAS context recall drop",
+        metric_key="context_recall",
+        threshold=0.10,
+        direction="min",
+    ),
     QualityGate(
         name="Latency increase",
         metric_key="latency_p95",
