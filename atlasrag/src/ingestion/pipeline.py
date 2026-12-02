@@ -53,7 +53,7 @@ class IngestionPipeline:
         self.cleaning_config = cleaning_config or CleaningConfig()
         self.jobs = {}  # Simple in-memory job tracking
 
-    def ingest_file(self, file_path: str, metadata: dict = None) -> str:
+    def ingest_file(self, file_path: str, metadata: dict = None, job_id: str = None) -> str:
         """Ingest a single document file.
 
         Args:
@@ -66,8 +66,11 @@ class IngestionPipeline:
         Raises:
             IngestionException: If ingestion fails
         """
-        job_id = str(uuid.uuid4())
-        document_id = str(uuid.uuid4())
+        # Use caller-supplied job_id (and its pre-created document_id) if provided
+        existing_job = self.jobs.get(job_id) if job_id else None
+        if not job_id:
+            job_id = str(uuid.uuid4())
+        document_id = existing_job.document_id if existing_job else str(uuid.uuid4())
 
         try:
             # Check file size
@@ -81,15 +84,17 @@ class IngestionPipeline:
                     f"File size {file_size} exceeds maximum {max_size_bytes}"
                 )
 
-            # Create job record
-            job = IngestionJob(
-                job_id=job_id,
-                document_id=document_id,
-                status="processing",
-                started_at=datetime.now(),
-                progress=0,
-            )
-            self.jobs[job_id] = job
+            # Create or update job record to processing
+            if not existing_job:
+                self.jobs[job_id] = IngestionJob(
+                    job_id=job_id,
+                    document_id=document_id,
+                    status="processing",
+                    started_at=datetime.now(),
+                    progress=0,
+                )
+            else:
+                self._update_job(job_id, status="processing", progress=0)
 
             # Stage 1: Load
             logger.info(f"Loading document: {file_path}")

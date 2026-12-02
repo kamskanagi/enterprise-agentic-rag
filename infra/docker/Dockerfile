@@ -45,15 +45,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Create app directory
 WORKDIR /app
 
-# Copy dependency specification
+# Copy dependency specification and source code
 COPY pyproject.toml ./
+COPY ./atlasrag ./atlasrag
 
 # Install Python dependencies
 RUN pip install --upgrade pip setuptools wheel && \
     pip install -e .
-
-# Copy atlasrag source code
-COPY ./atlasrag ./atlasrag
 
 # ============================================================================
 # Development Stage - Hot-reload enabled for active development

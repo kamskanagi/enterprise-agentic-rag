@@ -20,7 +20,7 @@ router = APIRouter()
 def _run_ingestion(pipeline, file_path: str, job_id: str):
     """Background task that runs the ingestion pipeline."""
     try:
-        pipeline.ingest_file(file_path)
+        pipeline.ingest_file(file_path, job_id=job_id)
     except Exception as e:
         logger.error("Background ingestion failed for job %s: %s", job_id, e)
     finally:

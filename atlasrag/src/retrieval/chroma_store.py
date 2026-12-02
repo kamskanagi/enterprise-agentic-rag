@@ -41,10 +41,15 @@ class ChromaVectorStore(BaseVectorStore):
         self.collection_name = config.collection_name
 
         try:
-            # Initialize Chroma client with persistent storage
-            self.client = chromadb.PersistentClient(
-                path=config.persist_directory,
-            )
+            if config.host:
+                self.client = chromadb.HttpClient(
+                    host=config.host,
+                    port=config.port,
+                )
+            else:
+                self.client = chromadb.PersistentClient(
+                    path=config.persist_directory,
+                )
             self.collection = self.client.get_or_create_collection(
                 name=self.collection_name,
                 metadata={"hnsw:space": "cosine"},

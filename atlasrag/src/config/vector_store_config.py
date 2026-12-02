@@ -8,10 +8,12 @@ from pydantic import BaseModel, SecretStr
 
 
 class ChromaConfig(BaseModel, frozen=True):
-    """Configuration for Chroma vector database (local)."""
+    """Configuration for Chroma vector database (local or HTTP)."""
 
     persist_directory: str
     collection_name: str
+    host: str = ""
+    port: int = 8000
 
 
 class MilvusConfig(BaseModel, frozen=True):

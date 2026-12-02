@@ -92,9 +92,11 @@ class Settings(BaseSettings):
     # =========================================================================
     vector_store: Literal["chroma", "milvus"] = "chroma"
 
-    # Chroma (local)
+    # Chroma (local or HTTP)
     chroma_persist_directory: str = "./chroma_data"
     chroma_collection_name: str = "atlasrag"
+    chroma_host: str = ""
+    chroma_port: int = 8000
 
     # Milvus (cloud/scalable)
     milvus_host: str = "localhost"
@@ -229,6 +231,8 @@ class Settings(BaseSettings):
             chroma=ChromaConfig(
                 persist_directory=self.chroma_persist_directory,
                 collection_name=self.chroma_collection_name,
+                host=self.chroma_host,
+                port=self.chroma_port,
             ),
             milvus=MilvusConfig(
                 host=self.milvus_host,
